@@ -1,0 +1,58 @@
+name: Build a7xelte Kernel with RTL8188FU
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+    steps:
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v3
+        with:
+          ref: lineage-18.1
+
+      - name: Install Dependencies & GCC 4.9 Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential curl flex git libssl-dev libncurses5-dev unzip wget
+          git clone --depth=1 https://github.com -b lineage-18.1 toolchain
+
+      - name: Inject Realtek RTL8188FU (0BDA:F179) Driver
+        run: |
+          git clone --depth=1 https://github.com drivers/net/wireless/rtl8188fu
+          sed -i 's/CONFIG_POWER_SAVING = y/CONFIG_POWER_SAVING = n/' drivers/net/wireless/rtl8188fu/Makefile
+          echo 'obj-$(CONFIG_RTL8188FU) += rtl8188fu/' >> drivers/net/wireless/Makefile
+          cat << 'EOF' >> drivers/net/wireless/Kconfig
+          config RTL8188FU
+          	tristate "Realtek 8188F USB WiFi"
+          	depends on USB
+          	---help---
+          	  Help message of RTL8188FU
+          EOF
+          cp drivers/net/wireless/rtl8188fu/firmware/rtl8188fufw.bin ./
+
+      - name: Configure & Build Kernel Image
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export CROSS_COMPILE=$(pwd)/toolchain/bin/aarch64-linux-android-
+          make lineageos_a7xelte_defconfig
+          scripts/config --set-str CONFIG_LOCALVERSION "-g100c0a3c318"
+          scripts/config --disable CONFIG_LOCALVERSION_AUTO
+          scripts/config --enable CONFIG_CFG80211
+          scripts/config --enable CONFIG_MAC80211
+          scripts/config --enable CONFIG_WIRELESS_EXT
+          scripts/config --enable CONFIG_WEXT_PRIV
+          scripts/config --enable CONFIG_RTL8188FU
+          make olddefconfig
+          make -j$(nproc)
+
+      - name: Upload Compiled Kernel & Firmware
+        uses: actions/upload-artifact@v3
+        with:
+          name: a7xelte-rtl8188fu-kernel
+          path: |
+            arch/arm64/boot/Image
+            arch/arm64/boot/Image.gz-dtb
+            rtl8188fufw.bin
