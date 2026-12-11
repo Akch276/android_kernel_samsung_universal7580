@@ -46,6 +46,7 @@ jobs:
         env:
           ARCH: arm64
           CROSS_COMPILE: ${{ github.workspace }}/toolchain/bin/aarch64-linux-android-
+          HOSTCFLAGS: -fcommon
         run: |
           make lineageos_a7xelte_defconfig
           scripts/config --enable MODULES --enable MODULE_UNLOAD
