@@ -67,9 +67,11 @@ jobs:
           )
           fixed = 0
           for driver in Path("rtl8188fu").rglob("*.c"):
-              source, count = terminal_label.subn(r"\1\t;\n", driver.read_text())
+              source, count = terminal_label.subn(
+                  r"\1\t;\n", driver.read_text(errors="surrogateescape")
+              )
               if count:
-                  driver.write_text(source)
+                  driver.write_text(source, errors="surrogateescape")
                   fixed += count
           if not fixed:
               raise SystemExit("No terminal labels needed the kernel 3.10 fix")
